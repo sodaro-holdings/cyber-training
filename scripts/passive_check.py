@@ -5,7 +5,7 @@ It makes one normal HTTPS request to the homepage and a few DNS-over-HTTPS looku
 It refuses any domain that is not listed in scope.txt (one domain per line).
 Standard library only. Usage: python3 scripts/passive_check.py example.com
 """
-import json, os, sys, urllib.request
+import http.client, json, os, re, sys, urllib.parse
 
 HEADERS = ["strict-transport-security", "content-security-policy", "x-frame-options",
            "x-content-type-options", "referrer-policy", "permissions-policy"]
@@ -20,23 +20,35 @@ def in_scope(domain):
     return domain.lower() in allowed
 
 
+HOSTNAME = re.compile(r"^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
+
+
+def https_get(host, path, timeout):
+    """HTTPS GET only. No redirects and no other URL schemes, so nothing can point it at a local file."""
+    conn = http.client.HTTPSConnection(host, timeout=timeout)
+    try:
+        conn.request("GET", path, headers={"User-Agent": "passive-check/1.1"})
+        r = conn.getresponse()
+        return r.status, {k.lower(): v for k, v in r.getheaders()}, r.read(200000)
+    finally:
+        conn.close()
+
+
 def txt(name):
-    url = "https://dns.google/resolve?name=%s&type=TXT" % name
-    with urllib.request.urlopen(url, timeout=10) as r:
-        data = json.load(r)
-    return [a["data"].strip('"') for a in data.get("Answer", [])]
+    _, _, body = https_get("dns.google", "/resolve?" + urllib.parse.urlencode({"name": name, "type": "TXT"}), 10)
+    return [a["data"].strip('"') for a in json.loads(body).get("Answer", [])]
 
 
 def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     domain = sys.argv[1].strip().lower()
+    if not HOSTNAME.match(domain):
+        sys.exit("%r is not a plain domain name." % domain)
     if not in_scope(domain):
         sys.exit("%s is not in scope.txt. Only check domains you own." % domain)
-    req = urllib.request.Request("https://%s/" % domain, method="GET", headers={"User-Agent": "passive-check/1.0"})
-    with urllib.request.urlopen(req, timeout=15) as r:
-        h = {k.lower(): v for k, v in r.headers.items()}
-    print("== Security headers for", domain)
+    status, h, _ = https_get(domain, "/", 15)
+    print("== Security headers for", domain, "(HTTP %s)" % status)
     for name in HEADERS:
         print("  %-28s %s" % (name, h.get(name, "MISSING")))
     for name in LEAKY:

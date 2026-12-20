@@ -25,6 +25,8 @@ PIPE_SHELL = re.compile(r"\b(curl|wget)\b[^\n|;]*\|\s*(sudo\s+)?(-E\s+)?(ba|z|k|
 BIDI = re.compile("[\u202a-\u202e\u2066-\u2069]")
 LONG_B64 = re.compile(r"[A-Za-z0-9+/]{400,}={0,2}")
 EXEC_HINT = re.compile(r"\b(eval|exec|atob|b64decode|FromBase64String|base64\s+(-d|--decode)|Function\()", re.I)
+USES = re.compile(r"^\s*-?\s*uses:\s*['\"]?([^'\"\s#]+)")
+PINNED = re.compile(r"@[0-9a-f]{40}$")
 LIFECYCLE = ("preinstall", "install", "postinstall", "prepare", "preuninstall", "postuninstall")
 
 
@@ -97,6 +99,11 @@ def check(root):
                         report(findings, rel, 0, "error", f"npm '{hook}' script runs automatically on install: {scripts[hook]!r}")
             if rel.startswith(".github/workflows/") and ext in {".yml", ".yaml"} and re.search(r"^\s*pull_request_target\s*:|\bpull_request_target\b", text, re.M):
                 report(findings, rel, 0, "error", "pull_request_target runs fork code with repo secrets; use pull_request")
+            if rel.startswith(".github/workflows/") and ext in {".yml", ".yaml"}:
+                for n, line in enumerate(text.splitlines(), 1):
+                    m = USES.match(line)
+                    if m and not m.group(1).startswith(("./", "docker://")) and not PINNED.search(m.group(1)):
+                        report(findings, rel, n, "error", f"action {m.group(1)!r} is not pinned to a full commit SHA; a tag can be moved to malicious code")
     return findings
 
 

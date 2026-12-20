@@ -1,0 +1,12 @@
+# Actions the gate trusts without a GuardDog scan: owner/repo@full-commit-sha, one per line.
+# GuardDog's action heuristics flag even well-known actions (test files that read .gitconfig,
+# agents that start background processes), so each pin here was reviewed by a person.
+# Any action NOT listed (a new action, or a Dependabot bump to a new SHA) gets scanned and
+# blocks the pull request until someone reads the report and adds the new SHA below.
+actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1, reviewed 2026-12-20
+step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1, reviewed 2026-12-20
+astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0, reviewed 2026-12-20
+gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e  # v3.0.0, reviewed 2026-12-20
+google/osv-scanner-action@a2b667c3c1f146327c5e3ec33cc24173895ae77e  # v2.8.0, reviewed 2026-12-20
+ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5  # v2.6.0, reviewed 2026-12-20
+github/codeql-action@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea  # v4.39.4, reviewed 2026-12-20

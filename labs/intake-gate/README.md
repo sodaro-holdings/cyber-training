@@ -7,9 +7,9 @@ Full walk-through: https://awsoda.info/sandbox/repo-intake-gate-lab/
 
 | Specialist | Tool | Blocks |
 |---|---|---|
-| Repo policy | `scripts/gate/repo_policy.py` | Executables, archives, pipe-to-shell installers, Trojan Source, packed base64 that runs, npm install scripts, `pull_request_target` |
+| Repo policy | `scripts/gate/repo_policy.py` | Executables, archives, pipe-to-shell installers, Trojan Source, packed base64 that runs, npm install scripts, `pull_request_target`, actions not pinned to a commit SHA |
 | Secrets | Gitleaks | Keys, tokens and passwords in any commit |
-| Malicious packages | GuardDog (DataDog) | Malicious npm/PyPI packages and GitHub Actions |
+| Malicious packages | GuardDog (DataDog) | Malicious npm/PyPI packages, and any GitHub Action not on the reviewed list |
 | Known vulnerabilities | OSV-Scanner (Google) | Dependencies with published CVEs |
 | Code | Semgrep | Risky code patterns |
 | Workflows | zizmor | Unpinned actions, script injection, over-broad tokens |
@@ -34,6 +34,6 @@ Open a pull request and expect these to fail:
 | `install.sh` curl piped to sh | Repo policy |
 | `check_access.py` hidden right-to-left override | Repo policy |
 | `evil-pkg/` postinstall + `process.env` upload | Malicious packages (GuardDog), Repo policy |
-| `.github/workflows/unsafe-demo.yml` | Workflows (zizmor) |
+| `.github/workflows/unsafe-demo.yml` | Workflows (zizmor), Repo policy |
 
 Close the pull request **without merging** and delete the branch when you are done.
