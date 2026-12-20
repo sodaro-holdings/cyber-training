@@ -5,7 +5,7 @@ It makes one normal HTTPS request to the homepage and a few DNS-over-HTTPS looku
 It refuses any domain that is not listed in scope.txt (one domain per line).
 Standard library only. Usage: python3 scripts/passive_check.py example.com
 """
-import http.client, json, os, re, sys, urllib.parse
+import http.client, json, os, re, ssl, sys, urllib.parse
 
 HEADERS = ["strict-transport-security", "content-security-policy", "x-frame-options",
            "x-content-type-options", "referrer-policy", "permissions-policy"]
@@ -25,7 +25,10 @@ HOSTNAME = re.compile(r"^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-
 
 def https_get(host, path, timeout):
     """HTTPS GET only. No redirects and no other URL schemes, so nothing can point it at a local file."""
-    conn = http.client.HTTPSConnection(host, timeout=timeout)
+    ctx = ssl.create_default_context()  # verifies the certificate and hostname; TLS 1.2 minimum
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+    # Verified context passed explicitly, so the old "no verification by default" risk does not apply.
+    conn = http.client.HTTPSConnection(host, timeout=timeout, context=ctx)  # nosemgrep: python.lang.security.audit.httpsconnection-detected.httpsconnection-detected
     try:
         conn.request("GET", path, headers={"User-Agent": "passive-check/1.1"})
         r = conn.getresponse()
