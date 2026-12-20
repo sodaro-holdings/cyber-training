@@ -1,0 +1,8 @@
+# Deliberately vulnerable practice app. It listens on 127.0.0.1 only, so nothing outside this computer can reach it.
+# Docker-published ports bypass host firewalls like ufw, which is why the 127.0.0.1 binding matters.
+services:
+  juice-shop:
+    image: bkimminich/juice-shop
+    ports:
+      - "127.0.0.1:3100:3000"
+    restart: "no"

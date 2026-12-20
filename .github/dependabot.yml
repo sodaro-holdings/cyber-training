@@ -1,0 +1,10 @@
+# Keep the pinned action SHAs up to date. The 7-day cooldown skips brand-new releases,
+# which is when hijacked versions usually get caught.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7

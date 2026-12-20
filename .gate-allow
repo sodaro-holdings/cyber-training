@@ -1,0 +1,3 @@
+# Repo policy exceptions. One glob per line, followed by "# reason". Keep this list short.
+# Example:
+# images/logo.png  # brand image, checked by hand

@@ -1,0 +1,22 @@
+# Runs the Repo Intake Gate on this repo for every pull request and every push to main.
+name: Intake gate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: intake-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    name: Repo Intake Gate
+    uses: ./.github/workflows/intake-gate.yml
+    permissions:
+      contents: read
+      pull-requests: read

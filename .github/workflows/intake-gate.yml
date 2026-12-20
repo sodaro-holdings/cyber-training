@@ -1,0 +1,244 @@
+# Repo Intake Gate: a reusable workflow that blocks secrets, malware and supply-chain attacks
+# before they reach main. Each job is a "specialist" with one job, like the sub-agents in an
+# AI red-team platform, and branch protection is the rules of engagement: nothing merges unless
+# every job passes and the owner approves.
+#
+# Use it from another repo (pin to a full commit SHA, not a branch):
+#   jobs:
+#     gate:
+#       uses: sodaro-holdings/cyber-training/.github/workflows/intake-gate.yml@<sha>
+#       with:
+#         gate-ref: <same sha>
+#       permissions:
+#         contents: read
+#         pull-requests: read
+name: Repo Intake Gate
+
+on:
+  workflow_call:
+    inputs:
+      gate-ref:
+        description: Commit or branch of sodaro-holdings/cyber-training to load the gate tools from
+        type: string
+        default: main
+      clamav:
+        description: Run the ClamAV malware scan
+        type: boolean
+        default: true
+
+permissions: {}
+
+jobs:
+  repo-policy:
+    name: Repo policy (binaries, pipe-to-shell, hidden unicode, install scripts)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Harden runner (watch network, file and process activity)
+        if: github.event.repository.private == false
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check out the gate tools
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: sodaro-holdings/cyber-training
+          ref: ${{ inputs.gate-ref }}
+          path: .gate-tools
+          persist-credentials: false
+      - name: Run the repo policy check
+        run: python3 .gate-tools/scripts/gate/repo_policy.py .
+
+  secrets:
+    name: Secrets (Gitleaks)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Harden runner (watch network, file and process activity)
+        if: github.event.repository.private == false
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+      - name: Check out the full history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scan every commit for secrets
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: "false"
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"
+
+  malicious-packages:
+    name: Malicious packages and actions (GuardDog)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Harden runner (watch network, file and process activity)
+        if: github.event.repository.private == false
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check out the gate tools
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: sodaro-holdings/cyber-training
+          ref: ${{ inputs.gate-ref }}
+          path: .gate-tools
+          persist-credentials: false
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: false
+      - name: Scan npm, PyPI and GitHub Actions dependencies
+        env:
+          GUARDDOG_VERSION: "3.2.0"
+        run: python3 .gate-tools/scripts/gate/run_guarddog.py .
+
+  known-vulnerabilities:
+    name: Known vulnerabilities (OSV-Scanner)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Harden runner (watch network, file and process activity)
+        if: github.event.repository.private == false
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Look for dependency lockfiles
+        id: lockfiles
+        run: |
+          if find . -path ./.git -prune -o \( -name package-lock.json -o -name yarn.lock -o -name pnpm-lock.yaml -o -name requirements.txt -o -name poetry.lock -o -name Pipfile.lock -o -name uv.lock -o -name go.sum -o -name Cargo.lock -o -name Gemfile.lock -o -name composer.lock \) -print | grep -q .; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            echo "No dependency lockfiles found, so there is nothing for OSV-Scanner to check."
+          fi
+      - name: Check dependencies against the OSV database
+        if: steps.lockfiles.outputs.found == 'true'
+        uses: google/osv-scanner-action/osv-scanner-action@a2b667c3c1f146327c5e3ec33cc24173895ae77e # v2.8.0
+        with:
+          scan-args: |-
+            --recursive
+            ./
+
+  code:
+    name: Code scanning (Semgrep)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Harden runner (watch network, file and process activity)
+        if: github.event.repository.private == false
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: false
+      - name: Scan the code
+        env:
+          SEMGREP_VERSION: "1.190.0"
+        run: uvx --from "semgrep==${SEMGREP_VERSION}" semgrep scan --config p/default --error --metrics=off .
+
+  workflows:
+    name: Workflow security (zizmor)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Harden runner (watch network, file and process activity)
+        if: github.event.repository.private == false
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: false
+      - name: Audit GitHub Actions workflows
+        env:
+          ZIZMOR_VERSION: "1.33.1"
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: uvx "zizmor@${ZIZMOR_VERSION}" --format=github --min-severity=medium .
+
+  malware:
+    name: Malware scan (ClamAV)
+    if: inputs.clamav
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Harden runner (watch network, file and process activity)
+        if: github.event.repository.private == false
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install ClamAV and update signatures
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q clamav
+          sudo systemctl stop clamav-freshclam || true
+          for attempt in 1 2 3; do sudo freshclam --quiet && break; echo "freshclam failed (attempt $attempt), retrying"; sleep 20; done
+          test -s /var/lib/clamav/daily.cvd || test -s /var/lib/clamav/daily.cld || { echo "::error::ClamAV signatures did not download, so the scan cannot run."; exit 1; }
+      - name: Scan every file
+        run: clamscan --recursive --infected --exclude-dir='^\./\.git$' .
+
+  verdict:
+    name: Intake verdict
+    if: always()
+    needs: [repo-policy, secrets, malicious-packages, known-vulnerabilities, code, workflows, malware]
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - name: All specialists must pass
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          needs = json.loads(os.environ["NEEDS"])
+          lines, bad = [], []
+          for job, info in needs.items():
+              result = info.get("result")
+              ok = result in ("success", "skipped")
+              lines.append(f"| {job} | {'pass' if ok else 'BLOCKED'} ({result}) |")
+              if not ok:
+                  bad.append(job)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write("## Repo Intake Gate\n\n| Check | Result |\n|---|---|\n" + "\n".join(lines) + "\n")
+              f.write("\n**Verdict: " + ("BLOCKED by " + ", ".join(bad) if bad else "clear to merge") + "**\n")
+          raise SystemExit(1 if bad else 0)
+          PY

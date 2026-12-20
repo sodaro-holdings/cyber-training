@@ -1,0 +1,2 @@
+# One domain you own per line. Anything not listed here is out of scope.
+example.com
