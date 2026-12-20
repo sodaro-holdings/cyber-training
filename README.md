@@ -11,6 +11,53 @@ Part of [Sodaro Holdings Cyber Training](https://awsoda.info/training/), with st
 | [`install-safe-skills.sh`](install-safe-skills.sh) | Installs only those 25 skills, nothing else |
 | [`labs/local-practice/`](labs/local-practice/) | A deliberately vulnerable practice app that only your own computer can reach |
 | [`scripts/passive_check.py`](scripts/passive_check.py) | A read-only header and email-DNS check that refuses any domain not in your scope file |
+| [`.github/workflows/intake-gate.yml`](.github/workflows/intake-gate.yml) | The Repo Intake Gate: a reusable workflow that blocks secrets, malware and supply-chain attacks |
+| [`labs/intake-gate/`](labs/intake-gate/) | Six harmless test cases that show each gate check blocking something |
+
+## Repo Intake Gate: keep malware out of your repos
+
+Every pull request and every push to `main` in this repo runs a gate of specialist checks. Nothing merges unless all of them pass **and** the owner approves. The idea comes from AI red-team platforms like Decepticon, where specialist agents each handle one job inside rules of engagement. Here the specialists defend instead of attack.
+
+| Specialist | Tool | Blocks |
+|---|---|---|
+| Repo policy | [`scripts/gate/repo_policy.py`](scripts/gate/repo_policy.py) | Executables and archives, pipe-to-shell installers, Trojan Source (hidden unicode), packed base64 that runs, npm install scripts, `pull_request_target`, actions not pinned to a commit SHA |
+| Secrets | [Gitleaks](https://github.com/gitleaks/gitleaks) | Keys, tokens and passwords in any commit |
+| Malicious packages | [GuardDog](https://github.com/DataDog/guarddog) | Malicious npm and PyPI packages, and any GitHub Action not on the [reviewed list](scripts/gate/approved-actions.txt) |
+| Known vulnerabilities | [OSV-Scanner](https://github.com/google/osv-scanner) | Dependencies with published vulnerabilities |
+| Code | [Semgrep](https://github.com/semgrep/semgrep) | Risky code patterns |
+| Workflows | [zizmor](https://github.com/zizmorcore/zizmor) | Unpinned actions, script injection, over-broad tokens |
+| Malware | [ClamAV](https://www.clamav.net/) | Known malware signatures |
+| Runtime | [Harden-Runner](https://github.com/step-security/harden-runner) | Watches the build machine's network, files and processes (public repos) |
+
+Every action is pinned to a full commit SHA, every job starts with no permissions, and Dependabot proposes updates after a 7-day cooldown. A Dependabot bump changes the SHA, so GuardDog scans the new version and the pull request waits for a person to read the report and add the new pin to [`scripts/gate/approved-actions.txt`](scripts/gate/approved-actions.txt). A weekly [OpenSSF Scorecard](https://github.com/ossf/scorecard) run grades the repo.
+
+**Use it in your own repo** (pin to a commit SHA from this repo):
+
+```yaml
+jobs:
+  gate:
+    uses: sodaro-holdings/cyber-training/.github/workflows/intake-gate.yml@<commit-sha>
+    with:
+      gate-ref: <same commit-sha>
+    permissions:
+      contents: read
+      pull-requests: read
+```
+
+Then protect `main`: require a pull request, require the **Intake verdict** check and block force pushes.
+
+**Watch it work:** [`labs/intake-gate/`](labs/intake-gate/) plants six harmless test cases on a throwaway branch (a random fake token, the EICAR antivirus test file, a pipe-to-shell installer, Trojan Source, a fake malicious npm package and an unsafe workflow) so you can see each specialist block one.
+
+## Lab-only red-team practice: Decepticon
+
+[BitterSecurity/Decepticon](https://github.com/BitterSecurity/Decepticon) (Apache-2.0) is an autonomous AI red-team agent. It plans and runs recon, exploitation, privilege escalation, lateral movement and command-and-control against a target you approve. It is a powerful way to see your own defenses from the attacker's side, **and it is an attack tool**, so it gets stricter rules than anything else here:
+
+1. **Only your own lab.** Run it in a disposable VM and point it only at the local Juice Shop in [`labs/local-practice/`](labs/local-practice/) or a local copy of your own site. Never at live shared hosting, a cloud account you share, or anything you do not own.
+2. **Read the installer first.** Its quick-start pipes a script from the internet straight into your shell, the exact pattern this repo's gate blocks. Download the release you want (we reviewed v2.2.2), read the install script, then run it.
+3. **Expect real attack tooling.** It starts components such as Sliver C2 and BloodHound on demand. Keep the VM off your home network or on an isolated segment, and snapshot it first.
+4. **Write the rules of engagement down.** Give it a narrow scope and approve each step. Stop the run if it reaches anything outside that scope.
+5. **Keep it out of CI.** An attack agent does not belong in an automated pipeline. The intake gate above defends; Decepticon is for supervised practice only.
+6. **Mind the bill.** It calls an AI model API, so set a spending limit with your provider.
 
 ## Install the safe skills (one line)
 
