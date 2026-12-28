@@ -21,7 +21,10 @@ MAGIC = [(b"\x7fELF", "a Linux executable (ELF)"), (b"\xcf\xfa\xed\xfe", "a macO
          (b"\xfe\xed\xfa\xcf", "a macOS executable (Mach-O)"), (b"PK\x03\x04", "a zip, jar or apk archive"),
          (b"7z\xbc\xaf\x27\x1c", "a 7-Zip archive"), (b"Rar!", "a RAR archive"), (b"\x1f\x8b", "a gzip archive"),
          (b"MSCF", "a Windows cabinet archive"), (b"\xd0\xcf\x11\xe0", "an old Office or MSI file")]
-PIPE_SHELL = re.compile(r"\b(curl|wget)\b[^\n|;]*\|\s*(sudo\s+)?(-E\s+)?(ba|z|k|da)?sh\b|\b(iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\b[^\n|;]*\|\s*(iex|Invoke-Expression)\b", re.I)
+# What can sit between the pipe and the shell: env, sudo/doas (with flags), nohup and VAR=value assignments,
+# so "curl ... | TOKEN=x sudo -E bash" and "wget -qO- ... | env A=b sh" are caught too (2026-12-28).
+SHELL_PREFIX = r"(?:(?:env|sudo|doas|nohup|command|exec)(?:\s+-{1,2}[A-Za-z][\w-]*(?:[= ](?!-)[^\s|;]+)?)*\s+|[A-Za-z_][A-Za-z0-9_]*=(?:'[^']*'|\"[^\"]*\"|[^\s'\"|;]*)\s+)*"
+PIPE_SHELL = re.compile(r"\b(curl|wget)\b[^\n|;]*\|\s*" + SHELL_PREFIX + r"(?:/usr/bin/|/bin/|/usr/local/bin/)?(ba|z|k|da)?sh\b|\b(iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\b[^\n|;]*\|\s*(iex|Invoke-Expression)\b", re.I)
 BIDI = re.compile("[\u202a-\u202e\u2066-\u2069]")
 LONG_B64 = re.compile(r"[A-Za-z0-9+/]{400,}={0,2}")
 EXEC_HINT = re.compile(r"\b(eval|exec|atob|b64decode|FromBase64String|base64\s+(-d|--decode)|Function\()", re.I)
