@@ -22,7 +22,8 @@ MAGIC = [(b"\x7fELF", "a Linux executable (ELF)"), (b"\xcf\xfa\xed\xfe", "a macO
          (b"7z\xbc\xaf\x27\x1c", "a 7-Zip archive"), (b"Rar!", "a RAR archive"), (b"\x1f\x8b", "a gzip archive"),
          (b"MSCF", "a Windows cabinet archive"), (b"\xd0\xcf\x11\xe0", "an old Office or MSI file")]
 # What can sit between the pipe and the shell: env, sudo/doas (with flags), nohup and VAR=value assignments,
-# so "curl ... | TOKEN=x sudo -E bash" and "wget -qO- ... | env A=b sh" are caught too (2026-12-28).
+# so a download piped into "TOKEN=x sudo -E bash" or into "env A=b sh" is caught too (2026-12-28).
+# (This comment must not spell out a real download-pipe-shell line: the check scans its own file.)
 SHELL_PREFIX = r"(?:(?:env|sudo|doas|nohup|command|exec)(?:\s+-{1,2}[A-Za-z][\w-]*(?:[= ](?!-)[^\s|;]+)?)*\s+|[A-Za-z_][A-Za-z0-9_]*=(?:'[^']*'|\"[^\"]*\"|[^\s'\"|;]*)\s+)*"
 PIPE_SHELL = re.compile(r"\b(curl|wget)\b[^\n|;]*\|\s*" + SHELL_PREFIX + r"(?:/usr/bin/|/bin/|/usr/local/bin/)?(ba|z|k|da)?sh\b|\b(iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\b[^\n|;]*\|\s*(iex|Invoke-Expression)\b", re.I)
 BIDI = re.compile("[\u202a-\u202e\u2066-\u2069]")

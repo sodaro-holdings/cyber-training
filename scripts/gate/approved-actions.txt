@@ -10,3 +10,5 @@ gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e  # v3.0.0, rev
 google/osv-scanner-action@a2b667c3c1f146327c5e3ec33cc24173895ae77e  # v2.8.0, reviewed 2026-12-20
 ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5  # v2.6.0, reviewed 2026-12-20
 github/codeql-action@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea  # v4.39.4, reviewed 2026-12-20
+astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2, tag verified against the release, reviewed 2027-01-01 (Dependabot PR #2)
+github/codeql-action@536ab0cf61cdc964bbc218ac93b5274e7c297b2c  # v4.39.7, tag verified against the release, fixes GHSA-r4rr-x8p7-qv2x, reviewed 2027-01-01 (Dependabot PR #3)
